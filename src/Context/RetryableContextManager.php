@@ -25,22 +25,22 @@ class RetryableContextManager implements ContextManagerInterface
 
     public function request(string $method, string $url): ResponseInterface
     {
-        for ($try = 1; $try <= $this->maxTries; ++$try) {
+        $try = 1;
+        while (true) {
             try {
                 return $this->contextManager->request($method, $url);
             } catch (\Exception $e) {
-                if ($try < $this->maxTries) {
-                    // Restart session and give it another try when an API exception happened
-                    if ($this->retryDelay) {
-                        usleep($this->retryDelay * 1000);
-                    }
-                    $this->renewSession();
+                if ($try >= $this->maxTries) {
+                    throw $e;
                 }
+
+                // Restart session and give it another try when an API exception happened
+                if ($this->retryDelay) {
+                    usleep($this->retryDelay * 1000);
+                }
+                $this->renewSession();
+                ++$try;
             }
         }
-
-        // Final try, throw last exception
-        /** @psalm-suppress PossiblyUndefinedVariable */
-        throw $e;
     }
 }
